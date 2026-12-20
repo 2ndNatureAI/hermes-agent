@@ -288,7 +288,12 @@ def _collect(root: Path):
 def _find_links(notes, files, complete):
     findings = []
     checked = 0
+    by_basename = {}
+    for path in files:
+        by_basename.setdefault(PurePosixPath(path).name, []).append(path)
     for src, note in sorted(notes.items()):
+        finding_line = 1
+        previous_finding_offset = 0
         for m in LINK.finditer(note["text"]):
             # An odd run of backslashes escapes the first bracket. An escaped
             # embed marker alone does not escape the following wikilink.
@@ -328,7 +333,9 @@ def _find_links(notes, files, complete):
                 if exact:
                     matches = list(dict.fromkeys(exact))
                 elif "/" not in dest:
-                    matches = [p for p in files if PurePosixPath(p).name in variants]
+                    matches = [
+                        p for variant in variants for p in by_basename.get(variant, [])
+                    ]
                 if not matches:
                     status = "missing" if complete else "unresolved_in_scope"
                 elif len(matches) > 1:
@@ -345,9 +352,11 @@ def _find_links(notes, files, complete):
                 ):
                     status = "missing_heading"
             if status != "resolved":
+                finding_line += note["text"].count("\n", previous_finding_offset, m.start())
+                previous_finding_offset = m.start()
                 findings.append({
                     "source": src,
-                    "line": note["text"].count("\n", 0, m.start()) + 1,
+                    "line": finding_line,
                     "target": target,
                     "status": status,
                     "candidates": sorted(matches),
