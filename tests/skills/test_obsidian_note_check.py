@@ -109,6 +109,15 @@ class Tests(unittest.TestCase):
         self.put("A.md", "# Present\n[[#Present]]")
         self.assertEqual(self.states(), [])
 
+    def test_basename_lookup_and_multiple_finding_lines(self):
+        self.put("A.md", "[[Shared]]\n[[Missing]] [[Other]]\n\n[[Last]]")
+        self.put("one/Shared.md", "# Shared")
+        self.put("two/Shared.md", "# Shared")
+        findings = inspect(self.root, True)["findings"]
+        self.assertEqual([item["line"] for item in findings], [1, 2, 2, 4])
+        self.assertEqual(findings[0]["status"], "ambiguous")
+        self.assertEqual(findings[0]["candidates"], ["one/Shared.md", "two/Shared.md"])
+
     def test_embed(self):
         self.put("A.md", "![[photo.png|300]]")
         self.put("photo.png", "not an actual image")
